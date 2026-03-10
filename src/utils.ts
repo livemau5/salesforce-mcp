@@ -1,4 +1,7 @@
 import { execSync } from "child_process";
+import { readFileSync } from "fs";
+import { join } from "path";
+import { homedir } from "os";
 
 const MAX_RESPONSE_BYTES = 50_000;
 
@@ -28,11 +31,28 @@ export function resolveConfig(): SfConfig {
     return { ...detectFromCli(alias), apiVersion };
   }
 
+  // Option 3: Stored credentials from sfr CLI (~/.sfr/credentials.json)
+  try {
+    const sfrCreds = JSON.parse(
+      readFileSync(join(homedir(), ".sfr", "credentials.json"), "utf-8")
+    );
+    if (sfrCreds.instanceUrl && sfrCreds.accessToken) {
+      return {
+        instanceUrl: (sfrCreds.instanceUrl as string).replace(/\/$/, ""),
+        accessToken: sfrCreds.accessToken as string,
+        apiVersion,
+      };
+    }
+  } catch {
+    // No stored credentials
+  }
+
   console.error(
     "Error: No Salesforce credentials found.\n" +
       "Provide either:\n" +
       "  1. SF_INSTANCE_URL + SF_ACCESS_TOKEN environment variables, or\n" +
-      "  2. SF_ORG_ALIAS environment variable (requires `sf` CLI authenticated)"
+      "  2. SF_ORG_ALIAS environment variable (requires `sf` CLI authenticated), or\n" +
+      "  3. Run `sfr auth login` to authenticate via OAuth"
   );
   process.exit(1);
 }
